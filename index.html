@@ -110,6 +110,8 @@ h1,h2,h3,h4,p{margin:0}
 .pill-danger:disabled,.del:disabled{opacity:.6;cursor:default}
 .pill-danger.armed,.del.armed{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger)}
 
+/* Solid strip behind the clock and battery, for when the installed app draws under the status bar */
+body::before{content:"";position:fixed;top:0;left:0;right:0;z-index:19;height:env(safe-area-inset-top,0px);background:var(--bg);box-shadow:0 1px 0 var(--bg)}
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar-in{display:flex;align-items:center;gap:2px;height:var(--bar-h);max-width:66rem;margin-inline:auto;padding-inline:6px}
 .bar-sp{flex:1}
@@ -347,11 +349,51 @@ mark.hit{background:none;color:inherit;font-weight:700;text-decoration:underline
 .qr-box svg{width:220px;height:220px;max-width:100%;background:#fff;border-radius:8px;padding:10px}
 .qr-box p{font-size:.875rem;color:var(--text-2)}
 
+/* Reminders */
+.rem{display:grid;gap:18px}
+.rem-f{display:grid;gap:8px}
+.rem-l{font:600 .8125rem/1.2 var(--sans);color:var(--text-2)}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,44px));justify-content:space-between;gap:4px;max-width:23rem}
+.day{aspect-ratio:1;display:grid;place-items:center;padding:0;border:1px solid var(--line-2);border-radius:50%;background:transparent;color:var(--text);font:600 .875rem/1 var(--sans);cursor:pointer}
+.day:hover{background:var(--bg-3)}
+.day[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.times{display:flex;flex-wrap:wrap;gap:8px}
+.time{display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:10px;background:var(--raised)}
+.time input{min-height:42px;padding:0 10px;border:0;border-radius:10px;background:none;font:500 1rem/1 var(--sans)}
+.time .btn{min-height:42px;margin-left:-8px}
+
+/* Review: one highlight at a time */
+.rev-open{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;margin-top:10px;padding:0 13px;border:1px solid var(--line);border-radius:12px;background:var(--bg-2);color:var(--text);font:500 1rem/1.3 var(--sans);text-align:left;cursor:pointer}
+.rev-open:hover{background:var(--bg-3)}
+.rev-open span{flex:1}
+.rev-open svg{flex:none;color:var(--text-3)}
+.is-review body{min-height:0}
+.deck-wrap{display:grid;grid-template-rows:minmax(0,1fr) auto;max-width:42rem;height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - var(--bar-h) - 1px);height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - var(--bar-h) - 1px);margin-inline:auto}
+.deck{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.deck:focus-visible{outline-offset:-2px}
+.dk{flex:0 0 100%;min-width:0;display:grid;align-content:safe center;gap:20px;padding:28px 22px;overflow-y:auto;scroll-snap-align:center;scroll-snap-stop:always}
+.dk-where{display:grid;gap:6px;padding-left:20px}
+.dk .quote{padding-left:20px;font-size:1.3125rem;line-height:1.52}
+.dk .note{margin-left:20px}
+.deck-bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 16px 16px}
+.deck-bar .btn{min-height:48px;font-size:1rem}
+
+/* Skim: a whole book at a glance. Tap a highlight to open it. */
+.skim .hls{gap:15px}
+.skim .hl:not(.is-open){cursor:pointer}
+.skim .hl:not(.is-open) .quote{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:1rem;line-height:1.45}
+.skim .hl:not(.is-open) .meta,.skim .hl:not(.is-open) .quote~.note{display:none}
+
+/* Pages fade in instead of snapping */
+@keyframes page-in{from{opacity:0}}
+body>section{animation:page-in .16s ease-out}
+
 /* Toast */
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:90;max-width:min(30rem,calc(100% - 32px));padding:11px 16px;border-radius:12px;background:var(--ink);color:var(--on-ink);font:500 .90625rem/1.4 var(--sans);box-shadow:0 12px 32px rgba(0,0,0,.28);opacity:0;transform:translate(-50%,10px);transition:opacity .18s ease,transform .18s ease;pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
-@media (prefers-reduced-motion: reduce){ .drawer,.drawer-scrim,.chev,.hl,.toast{transition:none} .spin,.cand.sk .cand-img{animation:none} }
+@media (prefers-reduced-motion: reduce){ .drawer,.drawer-scrim,.chev,.hl,.toast{transition:none} .spin,.cand.sk .cand-img,body>section{animation:none} }
 </style>
 </head>
 <body>
@@ -378,7 +420,25 @@ mark.hit{background:none;color:inherit;font-weight:700;text-decoration:underline
       <div class="notice err" id="setupErr" hidden></div>
 
       <div id="setSections">
-        <section class="sec first" aria-labelledby="hLook">
+        <section class="sec first" id="secRem" aria-labelledby="hRem">
+          <h2 class="sec-h" id="hRem">Reminders</h2>
+          <div class="sec-row">
+            <span class="sec-t">Pop-up highlights</span>
+            <div class="seg" role="group" aria-label="Pop-up highlights">
+              <button type="button" data-action="rem-on" data-on="">Off</button>
+              <button type="button" data-action="rem-on" data-on="1">On</button>
+            </div>
+          </div>
+          <div class="rem" id="remPanel" hidden>
+            <div class="rem-f"><span class="rem-l" id="lDays">Days</span><div class="days" id="remDays" role="group" aria-labelledby="lDays"></div></div>
+            <div class="rem-f"><span class="rem-l" id="lTimes">Times</span><div class="times" id="remTimes" role="group" aria-labelledby="lTimes"></div></div>
+            <div class="rem-f"><span class="rem-l" id="lCount">Highlights each time</span><div class="seg full" id="remCount" role="group" aria-labelledby="lCount"></div></div>
+            <div class="row"><button class="btn line" type="button" data-action="rem-test">Send one now</button></div>
+          </div>
+          <p class="hint" id="remHint" aria-live="polite"></p>
+        </section>
+
+        <section class="sec" aria-labelledby="hLook">
           <h2 class="sec-h" id="hLook">Appearance</h2>
           <div class="sec-row">
             <span class="sec-t">Theme</span>
@@ -535,6 +595,11 @@ mark.hit{background:none;color:inherit;font-weight:700;text-decoration:underline
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
+      <button class="rev-open" type="button" data-action="review" id="reviewBtn" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M7 4.5h10"/></svg>
+        <span>Review my highlights</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
       <div class="lib-row">
         <p class="summary" id="summary"></p>
         <div class="seg" role="group" aria-label="Sort books">
@@ -544,6 +609,25 @@ mark.hit{background:none;color:inherit;font-weight:700;text-decoration:underline
         </div>
       </div>
       <div id="libBody"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Review -->
+<section id="view-review" hidden aria-label="Review">
+  <header class="bar">
+    <div class="bar-in">
+      <button class="btn" type="button" data-action="back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back</button>
+      <h1 class="bar-title">Review</h1>
+      <span class="bar-sp"></span>
+      <button class="btn theme-btn" type="button" data-action="theme"></button>
+    </div>
+  </header>
+  <div class="deck-wrap">
+    <div class="deck" id="deck" tabindex="0" role="group" aria-label="Your highlights, one at a time. Swipe for the next one."></div>
+    <div class="deck-bar">
+      <button class="btn line" type="button" data-action="deck-open">Open in book</button>
+      <button class="btn solid" type="button" data-action="deck-next">Next</button>
     </div>
   </div>
 </section>
@@ -599,7 +683,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   const COLOR_NAMES = { yellow: "Yellow", pink: "Pink", blue: "Blue", green: "Green" };
   const DEFAULT_REPO = "augustx28/kobo-highlights";
   const PREFS_FILE = "reader.json";
-  const K = { repo: "khl.repo", token: "khl.token", file: "khl.file", cache: "khl.cache", theme: "khl.theme", sort: "khl.sort", prefs: "khl.prefs", font: "khl.font" };
+  const K = { repo: "khl.repo", token: "khl.token", file: "khl.file", cache: "khl.cache", theme: "khl.theme", sort: "khl.sort", prefs: "khl.prefs", font: "khl.font", rem: "khl.remind" };
   const SWATCHES = ["#5E7869", "#4D6276", "#865847", "#6B5373", "#7A6D46", "#3E4A4A", "#9C6B38", "#7B3F48", "#46624C", "#34465E", "#8A7F68", "#4A4843"];
   const FONT_ALIAS = "KHL Custom";
   const FONT_WEB_ALIAS = "KHL Web";
@@ -612,6 +696,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const readJSON = (k) => { try { return JSON.parse(store.get(k) || "null"); } catch (e) { return null; } };
+  // Notes shared with the service worker, which can't read localStorage.
+  const box = {
+    async get(k) { try { const hit = await (await caches.open("khl-box")).match("box/" + k); return hit ? await hit.json() : null; } catch (e) { return null; } },
+    async set(k, v) { try { await (await caches.open("khl-box")).put("box/" + k, new Response(typeof v === "string" ? v : JSON.stringify(v))); } catch (e) {} },
+    async clear() { try { await caches.delete("khl-box"); } catch (e) {} }
+  };
 
   // ---------- helpers ----------
   const $ = (s) => document.querySelector(s);
@@ -1031,6 +1121,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     } catch (e) {}
     history.replaceState(null, "", location.pathname + location.search);
   })();
+  // A tap on a pop-up opens the app with #r=<highlight>
+  const popped = (() => {
+    const m = location.hash.match(/^#r=(.*)$/);
+    if (!m) return null;
+    history.replaceState(null, "", location.pathname + location.search);
+    try { return decodeURIComponent(m[1]); } catch (e) { return ""; }
+  })();
 
   // ---------- GitHub ----------
   class AppError extends Error { constructor(kind, msg) { super(msg); this.kind = kind; } }
@@ -1175,11 +1272,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if (res.status === 403) throw new AppError("token", "GitHub refused access. The token needs Contents access on " + settings.repo + ".");
     if (!res.ok) throw new AppError("http", "GitHub error " + res.status + ". Try again in a minute.");
     const text = await res.text();
+    if (BOOKS.length && text === store.get(K.cache)) return null; // nothing new
     let lib;
     try { lib = JSON.parse(text); } catch (e) { throw new AppError("http", "The synced file couldn't be read."); }
-    store.set(K.cache, text);
+    keepLibrary(text);
     return lib;
   }
+  function keepLibrary(text) { store.set(K.cache, text); box.set("lib", text); }
 
   // Deletes highlights that are no longer on the Kobo from library.json on GitHub.
   // Re-reads the file first and retries if the Kobo syncs at the same moment.
@@ -1387,7 +1486,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
 
   // ---------- state ----------
-  const state = { view: "library", bookId: null, coverId: null, removedBook: "", color: "all", sort: store.get(K.sort) || "recent", q: "", collapsed: new Set() };
+  const state = { view: "library", bookId: null, coverId: null, removedBook: "", color: "all", skim: false, sort: store.get(K.sort) || "recent", q: "", collapsed: new Set() };
 
   // ---------- structure: parts, chapters, sections ----------
   function ancestors(toc, i) {
@@ -1515,6 +1614,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     return out ? '<ul class="toc">' + out + "</ul>" : '<p class="empty-state" style="padding:8px 10px">No chapters to show.</p>';
   }
 
+  const skimLabel = () => (state.skim ? "Full view" : "Skim");
   let lastGroups = [];
   function renderBook() {
     const b = bookById.get(state.bookId);
@@ -1536,6 +1636,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const nSections = groups.reduce((n, g) => n + g.sections.length, 0);
     const removed = removedHighlights(b.id).length;
     const right = (removed ? '<button type="button" class="pill-danger" data-action="review-removed" data-book="' + esc(b.id) + '">' + ICON.trash + "Delete " + removed + " not on Kobo</button>" : "") +
+      (all.length > 3 ? '<button type="button" class="btn quiet" data-action="skim">' + skimLabel() + "</button>" : "") +
       (nSections > 1 ? '<button type="button" class="btn quiet" data-action="toggle-all">Collapse all</button>' : "");
     $("#bookMain").innerHTML =
       '<header class="book-head"><button type="button" class="cover-btn" data-action="cover" data-book="' + esc(b.id) + '" aria-label="Change the cover of ' + esc(b.title) + '">' + coverHtml(b, "lg") +
@@ -1544,7 +1645,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       (b.author ? '<p class="book-author">' + esc(b.author) + "</p>" : "") +
       '<p class="stats">' + stats.map((x) => "<span>" + esc(x) + "</span>").join("") + "</p></div></header>" +
       ((chips || right) ? '<div class="tools">' + chips + (right ? '<div class="tools-r' + (chips ? "" : " solo") + '">' + right + "</div>" : "") + "</div>" : "") +
-      '<div class="flow">' + groups.map((g) => groupHtml(b, g)).join("") + "</div>";
+      '<div class="flow' + (state.skim ? " skim" : "") + '">' + groups.map((g) => groupHtml(b, g)).join("") + "</div>";
     const toc = tocHtml(b, shown);
     $("#sideToc").innerHTML = toc;
     $("#drawerToc").innerHTML = toc;
@@ -1570,6 +1671,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const body = document.getElementById("b-" + id);
     if (body) body.hidden = !open;
   }
+
+  $("#bookMain").addEventListener("click", (e) => {
+    const hl = state.skim && !e.target.closest("button, a") && e.target.closest(".hl");
+    if (hl && !String(getSelection())) hl.classList.toggle("is-open");
+  });
 
   function jump(id) {
     closeDrawer();
@@ -1787,6 +1893,177 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     img.src = url;
   }
 
+  // ---------- review: one highlight at a time ----------
+  const keyOf = (h) => h.book.id + "::" + h.id;
+  const nick = (t) => { const s = shortTitle(t); return s.length > 40 ? s.split(/,\s/)[0] : s; };
+  const deckEl = $("#deck");
+  const deck = { keys: [], at: "", seen: {} };
+  // The last pop-up comes first, then whatever you haven't looked at for the longest.
+  async function buildDeck() {
+    const last = (await box.get("last")) || {};
+    deck.seen = (await box.get("seen")) || {};
+    const recent = last.at > Date.now() - 20 * 36e5 ? last.keys.filter((k) => !(deck.seen[k] > last.at)) : [];
+    const lead = [...new Set([deck.at].concat(recent))].filter((k) => hlIndex.has(k));
+    const rest = [...hlIndex].filter(([k, h]) => h.text && !isRemoved(h) && !lead.includes(k))
+      .map(([k]) => ({ k, at: deck.seen[k] || 0, mix: Math.random() }))
+      .sort((a, z) => a.at - z.at || a.mix - z.mix).map((x) => x.k);
+    return lead.concat(rest);
+  }
+  async function renderDeck() {
+    deck.keys = deck.keys.filter((k) => hlIndex.has(k));
+    if (!deck.keys.length) deck.keys = await buildDeck();
+    if (state.view !== "review") return;
+    deckEl.innerHTML = deck.keys.map((k) => {
+      const h = hlIndex.get(k);
+      const sec = h.tocIdx >= 0 ? h.book.toc[h.tocIdx].title : "";
+      return '<article class="dk c-' + h.color + '"><p class="dk-where"><span class="lbl">' + esc(nick(h.book.title)) + "</span>" + (sec ? '<span class="crumb">' + esc(sec) + "</span>" : "") + "</p>" +
+        '<p class="quote">' + esc(h.text) + "</p>" + (h.note ? '<p class="note"><span class="note-k">Note</span>' + esc(h.note) + "</p>" : "") + "</article>";
+    }).join("");
+    const i = Math.max(0, deck.keys.indexOf(deck.at));
+    deckEl.scrollLeft = i * deckEl.clientWidth;
+    deckAt(i);
+  }
+  function deckAt(i) {
+    deck.at = deck.keys[i] || "";
+    if (!deck.at) return;
+    deck.seen[deck.at] = Date.now();
+    box.set("seen", deck.seen);
+  }
+  const deckPos = () => Math.round(deckEl.scrollLeft / Math.max(1, deckEl.clientWidth));
+  let deckTimer = 0, deckTo = -1;
+  deckEl.addEventListener("scroll", () => {
+    clearTimeout(deckTimer);
+    deckTimer = setTimeout(() => { deckTo = -1; if (deck.keys[deckPos()] !== deck.at) deckAt(deckPos()); }, 100);
+  }, { passive: true });
+  function deckNext() {
+    deckTo = ((deckTo < 0 ? deckPos() : deckTo) + 1) % deck.keys.length;
+    deckEl.scrollTo({ left: deckTo * deckEl.clientWidth, behavior: smooth() });
+  }
+  async function openPopped(key) {
+    // Made on the Kobo after this page last loaded: use the copy the pop-up came from.
+    if (key && !hlIndex.has(key)) { const lib = await box.get("lib"); if (lib) setData(lib); }
+    if (BOOKS.length) nav({ v: "review", k: key });
+  }
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && "review" in e.data) openPopped(e.data.review); });
+
+  // ---------- reminders ----------
+  // A tiny timer rings this phone at the chosen times. It only knows when to ring:
+  // the service worker (sw.js) picks the highlights on the phone and shows them.
+  const TIMER = "https://kobo-highlight-reminders.netlify.app/save";
+  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const POP_HELP = "Only see it in the top bar? In your phone's Settings, open Notifications, App notifications, Highlights, and turn on Pop-up.";
+  const canPop = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const rem = Object.assign({ on: false, days: [0, 1, 2, 3, 4, 5, 6], times: ["10:00"], count: 3, phone: "", zone: "", unsaved: false }, readJSON(K.rem));
+  const saveRem = () => store.set(K.rem, JSON.stringify(rem));
+  let remBusy = false, remTimer = 0;
+
+  const clock = (t) => new Date(2026, 0, 1, +t.slice(0, 2), +t.slice(3)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  function nextPop() {
+    const now = new Date();
+    for (let i = 0; i < 8; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      if (!rem.days.includes(d.getDay())) continue;
+      for (const t of rem.times) {
+        if (new Date(d.getFullYear(), d.getMonth(), d.getDate(), +t.slice(0, 2), +t.slice(3)) > now) return (i === 0 ? "today" : i === 1 ? "tomorrow" : DAYS[d.getDay()]) + " at " + clock(t);
+      }
+    }
+    return "";
+  }
+  function remSay(msg, bad) {
+    const el = $("#remHint");
+    el.textContent = msg || (!rem.on ? "Your highlights show up as pop-ups on this phone, on the days and times you pick." : "Next pop-up: " + nextPop());
+    el.classList.toggle("bad", !!bad);
+  }
+  function renderRemind(msg, bad) {
+    $("#secRem").hidden = !canPop;
+    $("#hLook").parentElement.classList.toggle("first", !canPop);
+    document.querySelectorAll('[data-action="rem-on"]').forEach((b) => { b.setAttribute("aria-pressed", String(!!b.dataset.on === rem.on)); b.disabled = remBusy; });
+    $("#remPanel").hidden = !rem.on;
+    $("#remDays").innerHTML = DAYS.map((d, i) => '<button type="button" class="day" data-action="rem-day" data-day="' + i + '" aria-pressed="' + rem.days.includes(i) + '" aria-label="' + d + '">' + d[0] + "</button>").join("");
+    $("#remTimes").innerHTML = rem.times.map((t, i) => '<span class="time"><input type="time" step="900" value="' + t + '" data-time="' + i + '" aria-label="Reminder time">' +
+      (rem.times.length > 1 ? '<button type="button" class="btn icon quiet" data-action="rem-cut" data-time="' + i + '" aria-label="Remove ' + clock(t) + '">' + ICON.x + "</button>" : "") + "</span>").join("") +
+      (rem.times.length < 4 ? '<button type="button" class="btn line" data-action="rem-add">Add a time</button>' : "");
+    $("#remCount").innerHTML = [1, 2, 3, 4, 5].map((n) => '<button type="button" data-action="rem-count" data-n="' + n + '" aria-pressed="' + (rem.count === n) + '">' + n + "</button>").join("");
+    remSay(msg, bad);
+  }
+
+  async function askTimer(body) {
+    let res;
+    try { res = await fetch(TIMER, Object.assign({ signal: AbortSignal.timeout(15000) }, body ? { method: "POST", body: JSON.stringify(body) } : {})); }
+    catch (e) { throw new AppError("offline", navigator.onLine ? "The reminder timer didn't answer. Try again in a few minutes." : "No internet right now. Try again when you're back online."); }
+    if (!res.ok) throw new AppError("http", "The reminder timer said no (error " + res.status + ").");
+    return res.json();
+  }
+  // Tells the timer about this phone and its days and times. With ring: also sends one right away.
+  async function syncRemind(ring) {
+    const print = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("highlight-reminders|" + settings.token));
+    const auth = [...new Uint8Array(print)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const push = (await navigator.serviceWorker.ready).pushManager;
+    let sub = await push.getSubscription();
+    if (!rem.on) {
+      if (!sub) return null;
+      await askTimer({ auth, endpoint: sub.endpoint, on: false }).catch(() => {});
+      await sub.unsubscribe();
+      return null;
+    }
+    await box.set("cfg", { count: rem.count, repo: settings.repo, file: settings.file, token: settings.token });
+    const { key } = await askTimer();
+    const mine = sub && sub.options.applicationServerKey;
+    if (mine && btoa(String.fromCharCode(...new Uint8Array(mine))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") !== key) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await push.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const res = await askTimer({ auth, endpoint: sub.endpoint, on: true, days: rem.days, times: rem.times, tz: zone(), now: !!ring });
+    Object.assign(rem, { phone: sub.endpoint, zone: zone(), unsaved: false });
+    saveRem();
+    return res;
+  }
+  async function setRemind(on) {
+    if (remBusy || on === rem.on) return;
+    const answer = on ? await Notification.requestPermission() : "granted";
+    if (answer !== "granted") {
+      renderRemind(answer === "denied" ? "Pop-ups are blocked for this app. In your phone's Settings, open Notifications, App notifications, Highlights, and turn them on." : "Your phone needs a yes first. Tap Allow when it asks, then turn this on again.", true);
+      return;
+    }
+    remBusy = true;
+    rem.on = on;
+    renderRemind(on ? "Turning on…" : "Turning off…");
+    try {
+      if (on) box.set("lib", store.get(K.cache) || "{}");
+      await syncRemind(on);
+      remBusy = false;
+      renderRemind(on ? "On. The first one is on its way. " + POP_HELP : "");
+    } catch (e) {
+      remBusy = false;
+      rem.on = false;
+      renderRemind(e instanceof AppError ? e.message : "Couldn't turn on pop-ups on this phone.", true);
+    }
+    saveRem();
+  }
+  function changeRemind(patch, note) {
+    Object.assign(rem, patch, { unsaved: true });
+    rem.days.sort();
+    rem.times = [...new Set(rem.times)].sort();
+    saveRem();
+    renderRemind(note);
+    clearTimeout(remTimer);
+    remTimer = setTimeout(() => { syncRemind().then(() => remSay(note), (e) => remSay(e instanceof AppError ? e.message : "Couldn't save that. Try again.", true)); }, 700);
+  }
+  async function testRemind(btn) {
+    btn.disabled = true;
+    try {
+      const res = await syncRemind(true);
+      if (res.rang >= 300) throw new AppError("http", "That one didn't go through. Turn reminders off and on, then try again.");
+      remSay("On its way. " + POP_HELP);
+    } catch (e) { remSay(e instanceof AppError ? e.message : "Couldn't send it. Try again.", true); }
+    btn.disabled = false;
+  }
+  // On every open: tell the timer if something changed while it couldn't hear us.
+  async function checkRemind() {
+    if (!canPop || !rem.on || !settings.token || Notification.permission !== "granted") return;
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (rem.unsaved || !sub || sub.endpoint !== rem.phone || rem.zone !== zone()) syncRemind().catch(() => {});
+  }
+
   // ---------- clean-up page: highlights no longer on the Kobo ----------
   function renderRemoved() {
     const bookId = state.removedBook || "";
@@ -1821,7 +2098,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     try {
       const r = await deleteHighlights(hls);
       if (r.text) {
-        store.set(K.cache, r.text);
+        keepLibrary(r.text);
         const keepY = window.scrollY;
         setData(JSON.parse(r.text));
         if (state.view === "book" && !bookById.has(state.bookId)) {
@@ -1880,6 +2157,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function renderLibBody() {
     const q = state.q.trim().toLowerCase();
     $(".search .clear").hidden = !state.q;
+    $("#reviewBtn").hidden = !BOOKS.length || q.length >= 2;
     const body = $("#libBody");
     if (!BOOKS.length) { $(".lib-row").hidden = true; body.innerHTML = ""; return; }
     if (q.length >= 2) {
@@ -1937,6 +2215,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     cb.innerHTML = ICON.trash + "Review " + n;
     renderInstall();
     renderFontPanel();
+    renderRemind();
   }
   function showQR() {
     const payload = btoa(unescape(encodeURIComponent(JSON.stringify({ repo: settings.repo, token: settings.token })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -1961,14 +2240,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     $("#view-library").hidden = state.view !== "library";
     $("#view-cover").hidden = state.view !== "cover";
     $("#view-removed").hidden = state.view !== "removed";
+    $("#view-review").hidden = state.view !== "review";
+    root.classList.toggle("is-review", state.view === "review");
     if (state.view === "book") renderBook();
     else if (state.view === "library") renderLibrary();
     else if (state.view === "cover") renderCoverPage(false);
     else if (state.view === "removed") renderRemoved();
+    else if (state.view === "review") renderDeck();
     applyTheme();
   }
   function showView(st, restore) {
-    const v = st && ["book", "settings", "cover", "removed"].includes(st.v) ? st.v : "library";
+    const v = st && ["book", "settings", "cover", "removed", "review"].includes(st.v) ? st.v : "library";
     state.view = v;
     if (v === "book") {
       if (state.bookId !== st.id) { state.color = "all"; state.collapsed.clear(); }
@@ -1979,6 +2261,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       coverShown = "";
       if (!bookById.has(st.id)) state.view = "library";
     } else if (v === "removed") state.removedBook = st.book || "";
+    else if (v === "review" && (!restore || !deck.keys.length)) { deck.keys = []; deck.at = st.k || ""; }
     render();
     if (state.view === "settings") renderSettings(st.err || "");
     window.scrollTo(0, restore ? (st.y || 0) : 0);
@@ -2009,10 +2292,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function gotoHl(key) {
     const h = hlIndex.get(key);
     if (!h) return;
+    state.color = "all";
+    state.collapsed.delete(h.tocIdx < 0 ? "other" : String(h.tocIdx));
     openBook(h.book.id);
     requestAnimationFrame(() => {
       const el = document.getElementById("h-" + cssId(key));
       if (!el) return;
+      el.classList.add("is-open");
       el.scrollIntoView({ behavior: "auto", block: "center" });
       el.classList.add("is-target");
       setTimeout(() => el.classList.remove("is-target"), 2200);
@@ -2034,8 +2320,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if (showSpin && btn) btn.classList.add("spin");
     try {
       const lib = await fetchLibrary();
+      if (!lib && !(state.view === "settings" && depth() === 0)) {
+        // Same highlights as before: leave the page alone, so it never jumps while you read.
+        notice("");
+        $("#setupErr").hidden = true;
+        renderStatus();
+        pullPrefs();
+        return;
+      }
       const keepY = window.scrollY;
-      setData(lib);
+      if (lib) setData(lib);
       notice("");
       if (state.view === "settings" && history.state && history.state.v === "settings" && depth() === 0) {
         history.replaceState({ v: "library", d: 0 }, "");
@@ -2149,6 +2443,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       addFontFiles(files);
     } else if (t.dataset && t.dataset.ff) {
       updateFontFile(t.dataset.ff, t.dataset.field, t.value);
+    } else if (t.dataset && t.dataset.time) {
+      if (!t.value) { renderRemind(); return; }
+      const m = Math.round((+t.value.slice(0, 2) * 60 + +t.value.slice(3, 5)) / 15) % 96 * 15; // the timer checks every 15 minutes
+      const times = rem.times.slice();
+      times[+t.dataset.time] = String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+      changeRemind({ times }, times[+t.dataset.time] === t.value ? "" : "Times go by quarter hours, so that one is now " + clock(times[+t.dataset.time]));
     }
   });
 
@@ -2191,6 +2491,28 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if (!t || t.disabled) return;
     switch (t.dataset.action) {
       case "back": navBack({ v: "library" }); break;
+      case "review": nav({ v: "review" }); break;
+      case "deck-next": deckNext(); break;
+      case "deck-open": gotoHl(deck.keys[deckPos()]); break;
+      case "skim":
+        state.skim = !state.skim;
+        document.querySelector("#bookMain .flow").classList.toggle("skim", state.skim);
+        t.textContent = skimLabel();
+        break;
+      case "rem-on": setRemind(!!t.dataset.on); break;
+      case "rem-day": {
+        const d = +t.dataset.day, days = rem.days.includes(d) ? rem.days.filter((x) => x !== d) : rem.days.concat(d);
+        if (days.length) changeRemind({ days }); else remSay("Keep at least one day, or turn reminders off.", true);
+        break;
+      }
+      case "rem-add": {
+        const free = ["10:00", "19:00", "13:00", "08:00", "21:00"].find((x) => !rem.times.includes(x));
+        changeRemind({ times: rem.times.concat(free) });
+        break;
+      }
+      case "rem-cut": changeRemind({ times: rem.times.filter((x, i) => i !== +t.dataset.time) }); break;
+      case "rem-count": changeRemind({ count: +t.dataset.n }); break;
+      case "rem-test": testRemind(t); break;
       case "open": openBook(t.dataset.book); break;
       case "outline": openDrawer(); break;
       case "close-drawer": closeDrawer(); break;
@@ -2219,6 +2541,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       case "settings": nav({ v: "settings" }); break;
       case "show-qr": showQR(); break;
       case "forget":
+        if (rem.on) { rem.on = false; saveRem(); syncRemind().catch(() => {}); }
+        box.clear();
         store.del(K.token); store.del(K.cache); settings.token = "";
         setData(null);
         history.replaceState({ v: "settings", d: 0 }, "");
@@ -2267,7 +2591,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       case "ff-remove": removeFontFile(t.dataset.id); break;
     }
   });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && settings.token) { refresh(false); if (prefsMeta.dirty) schedulePush(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && settings.token) { refresh(false); checkRemind(); if (prefsMeta.dirty) schedulePush(); } });
   window.addEventListener("online", () => { if (prefsMeta.dirty) schedulePush(); });
   setInterval(renderStatus, 60000);
 
@@ -2288,7 +2612,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   if (!settings.token) { history.replaceState({ v: "settings", d: 0 }, ""); showView({ v: "settings" }, false); }
   else if (initial && (initial.v !== "book" || bookById.has(initial.id))) showView(initial, true);
   else { history.replaceState({ v: "library", d: 0 }, ""); showView({ v: "library" }, false); }
+  if (popped !== null && settings.token) openPopped(popped);
   refresh(false);
+  checkRemind();
   if (prefsMeta.dirty) schedulePush();
 })();
 </script>

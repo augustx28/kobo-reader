@@ -1,0 +1,6 @@
+# The reminder timer for the Highlights app. Netlify runs it from the "timer" folder.
+# The app itself (index.html, sw.js) is served by GitHub Pages, not Netlify.
+[build]
+  base = "timer"
+  publish = "public"
+  functions = "functions"
