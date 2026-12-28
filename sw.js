@@ -1,6 +1,6 @@
 /* Kobo Highlights service worker: keeps the app working offline and shows the reminders.
    The page always loads fresh when online; GitHub API calls are never cached. */
-const SHELL = "khl-shell-v4";
+const SHELL = "khl-shell-v5";
 const FONTS = "khl-fonts-v1";
 const BOX = "khl-box"; // notes shared with the page: the library, reminder settings, what was shown when
 const SHELL_FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-v2-192.png", "./icon-v2-512.png", "./icon-v2-maskable-512.png", "./badge-96.png"];
@@ -100,10 +100,15 @@ function shortTitle(title) {
   return short.length > 40 ? short.split(/,\s/)[0] : short;
 }
 
-// Same ids as the page uses, so a tap opens the right highlight.
-function cardsFrom(lib) {
+// The Kobo writes its dates in UTC but leaves the Z off.
+const when = (s) => Date.parse(/T[\d:.]+$/.test(s) ? s + "Z" : s) || 0;
+
+// Same ids as the page uses, so a tap opens the right highlight. With wanted: only from those books.
+function cardsFrom(lib, wanted) {
   const cards = [], texts = new Set();
   for (const [mapKey, book] of Object.entries((lib && lib.books) || {})) {
+    const id = String(book.key || mapKey || book.title);
+    if (wanted && !wanted.includes(id)) continue;
     for (const [rid, h] of Object.entries(book.highlights || {})) {
       const text = String(h.text || "").trim();
       const plain = text.toLowerCase().replace(/\s+/g, " ");
@@ -111,22 +116,50 @@ function cardsFrom(lib) {
       if (!text || deleted || texts.has(plain)) continue;
       texts.add(plain);
       cards.push({
-        k: (book.key || mapKey || book.title) + "::" + String(h.id || rid),
+        k: id + "::" + String(h.id || rid),
         text,
         book: shortTitle(String(book.title || "Highlight")),
-        made: Date.parse(h.created) || 0
+        made: when(h.created)
       });
     }
   }
   return cards;
 }
 
-// This week's new ones first (newest at the front), then the ones not shown for the longest.
-// Mixes books when it can.
 async function pick(count) {
+  const cfg = (await boxGet("cfg")) || {};
   const seen = (await boxGet("seen")) || {};
+  const lib = await library();
+  const books = cfg.books || [];
+  let cards = books.length ? cardsFrom(lib, books) : [];
+  if (!cards.length) cards = cardsFrom(lib); // all books, or the picked ones are gone
+  const byDate = cfg.order === "new" || cfg.order === "old";
+  const out = byDate ? await nextByDate(cards, count, seen, cfg.order, books) : mixed(cards, count, seen);
+  await boxSet("seen", seen);
+  return out;
+}
+
+// Newest or Oldest: down the list by date, then around again. Changing the order or the books starts at the top.
+async function nextByDate(cards, count, seen, order, books) {
+  const id = [order].concat(books).join("|");
+  let trip = await boxGet("trip");
+  if (!trip || trip.id !== id) trip = { id, from: Date.now() };
+  cards.sort((a, z) => (order === "new" ? z.made - a.made : a.made - z.made));
+  const out = cards.filter((card) => !(seen[card.k] >= trip.from)).slice(0, count);
+  out.forEach((card) => { seen[card.k] = Date.now(); });
+  if (out.length < count) {
+    trip.from = Date.now() + 1;
+    cards.filter((card) => !out.includes(card)).slice(0, count - out.length).forEach((card) => { seen[card.k] = trip.from; out.push(card); });
+  }
+  await boxSet("trip", trip);
+  return out;
+}
+
+// Mixed: this week's new ones first (newest at the front), then the ones not shown for the longest.
+// From different books when it can.
+function mixed(cards, count, seen) {
   const week = Date.now() - 7 * 864e5;
-  const line = cardsFrom(await library())
+  const line = cards
     .map((card) => ({ card, rank: seen[card.k] || (card.made > week ? -card.made : 0), mix: Math.random() }))
     .sort((a, z) => a.rank - z.rank || a.mix - z.mix);
   const out = [];
@@ -136,7 +169,6 @@ async function pick(count) {
     out.push(line.splice(Math.max(0, i), 1)[0].card);
   }
   out.forEach((card) => { seen[card.k] = Date.now(); });
-  await boxSet("seen", seen);
   return out;
 }
 
@@ -160,7 +192,6 @@ async function remind() {
   if (!cards.length) {
     return self.registration.showNotification("Highlights", { body: "Time to look over your highlights.", tag: "hl-0", icon: "icon-v2-192.png", badge: "badge-96.png", data: {} });
   }
-  await boxSet("last", { at: Date.now(), keys: cards.map((card) => card.k) });
   // A new set takes the place of the old one. Extra old ones go away.
   old.filter((note) => +note.tag.slice(3) >= cards.length).forEach((note) => note.close());
   // Quiet ones first, so there is one sound and the first highlight ends up on top.
